@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<!-- Ideas: we could create this as a QR code and have it be interactive with out class for the presentation. Maybe print paper that include
+ data for classmates to input with varying degrees of success. -->
+
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Project 2 - Payment Flow Simulator</title>
+  <link rel="stylesheet" href="../css/newpetshoppetemplatecss.css">
+</head>
+
+<body>
+  <h1>PROJECT 2: Integration with Payment Provider</h1>
+  <h5><a href="https://studentweb.kennesaw.edu/~rcloning/3260/homework/project2.html" target="_blank">
+    https://studentweb.kennesaw.edu/~rcloning/3260/homework/project2.html</a>
+</h5>
+  <p>Simulated e-commerce checkout + payment authorization + settlement --- version 1.0 (2/12 RC)</p>
+
+  <hr />
+
+  <!-- CHECKOUT / AUTH SECTION -->
+  <section>
+    <h2>1) Checkout (Customer)</h2>
+
+    <div>
+      <button id="btnGenerateOrder">Generate Order (OrderId + Amount)</button>
+      <p>
+        <strong>Generated OrderId:</strong> <span id="generatedOrderId">—</span><br/>
+        <strong>Generated Amount (RequestedAmount):</strong> $<span id="generatedAmount">—</span>
+      </p>
+    </div>
+
+    <form id="checkoutForm" novalidate>
+      <fieldset>
+        <legend>Order + Customer</legend>
+
+        <label>
+          Order ID:
+          <input type="text" id="orderId" name="orderId" placeholder="ORD123456" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          First Name:
+          <input type="text" id="firstName" name="firstName" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          Last Name:
+          <input type="text" id="lastName" name="lastName" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          Address:
+          <input type="text" id="address" name="address" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          Requested Amount ($):
+          <input type="number" id="requestedAmount" name="requestedAmount" min="0.01" step="0.01" required />
+        </label>
+      </fieldset>
+
+      <br/>
+
+      <fieldset>
+        <legend>Card Details (Mock Only)</legend>
+
+        <label>
+          Card Number:
+          <input
+            type="text"
+            id="cardNumber"
+            name="cardNumber"
+            placeholder="1111-1111-1111-1111"
+            inputmode="numeric"
+            autocomplete="off"
+            required
+          />
+        </label>
+        <div>
+          <strong>Detected Card Type:</strong> <span id="cardType">—</span>
+        </div>
+        <div>
+          <strong>Masked Card:</strong> <span id="maskedCard">—</span>
+        </div>
+        <br/>
+
+        <label>
+          Exp Month (MM):
+          <input type="text" id="cardMonth" name="cardMonth" placeholder="08" inputmode="numeric" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          Exp Year (YYYY):
+          <input type="text" id="cardYear" name="cardYear" placeholder="2028" inputmode="numeric" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          CVV:
+          <input type="password" id="cvv" name="cvv" placeholder="111" inputmode="numeric" required />
+        </label>
+        <br/><br/>
+
+        <label>
+          Billing ZIP:
+          <input type="text" id="zip" name="zip" placeholder="30144" inputmode="numeric" required />
+        </label>
+      </fieldset>
+
+      <br/>
+
+      <button type="submit" id="btnAuthorize">Authorize Payment</button>
+    </form>
+
+    <p id="checkoutMessage"></p>
+  </section>
+
+  <hr/>
+
+  <!-- ORDERS LIST SECTION -->
+  <section>
+    <h2>2) Orders List (Status + Sorting/Filtering)</h2>
+
+    <label>
+      Search (OrderId / Status / Reason):
+      <input type="text" id="searchBox" placeholder="type to filter..." />
+    </label>
+
+    <button id="btnClearData">Clear Saved Orders</button>
+
+    <table border="1" cellpadding="8" cellspacing="0" style="margin-top:10px;">
+      <thead>
+        <tr>
+          <th><button type="button" class="sortBtn" data-sort="orderId">OrderId</button></th>
+          <th><button type="button" class="sortBtn" data-sort="transactionDateTime">Transaction Date/Time</button></th>
+          <th><button type="button" class="sortBtn" data-sort="authStatus">Auth Status</button></th>
+          <th><button type="button" class="sortBtn" data-sort="authAmount">Auth Amount</button></th>
+          <th><button type="button" class="sortBtn" data-sort="authExpiration">Auth Expiration</button></th>
+          <th>Auth Token</th>
+          <th>Failure Reason</th>
+          <th>Settlement</th>
+        </tr>
+      </thead>
+      <tbody id="ordersTbody">
+        <!-- rows injected by JS -->
+      </tbody>
+    </table>
+  </section>
+
+  <hr />
+
+  <!-- WAREHOUSE SETTLEMENT -->
+  <section>
+    <h2>3) Warehouse Settlement</h2>
+
+    <form id="settlementForm" novalidate>
+      <label>
+        Order ID:
+        <input type="text" id="settleOrderId" required />
+      </label>
+      <br/>
+      <br/>
+
+      <label>
+        Final Shipment Amount ($):
+        <input type="number" id="settleAmount" min="0.01" step="0.01" required />
+      </label>
+      <br/><br/>
+
+      <button type="submit">Settle Order</button>
+    </form>
+
+    <p id="settlementMessage"></p>
+  </section>
+
+
+
+  <!-- Java script-->
+<script>
+    // ===========================
+// CONFIG
+// ===========================
+const OAUTH_URL = "https://capstoneproject.proxy.beeceptor.com/oauth/token";
+const AUTHORIZE_URL = "https://capstoneproject.proxy.beeceptor.com/authorize";
+
+// Project provided credentials (from your prompt)
+const MERCHANT_ID = "ksuCapstone";
+const SECRET_KEY = "P@ymentP@ss!";
+
+// localStorage "DB"
+const STORAGE_KEY = "is4880_project2_orders";
+
+// ===========================
+// HELPERS
+// ===========================
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function loadOrders() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  return raw ? JSON.parse(raw) : [];
+}
+
+function saveOrders(orders) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+}
+
+function upsertOrder(record) {
+  const orders = loadOrders();
+  const idx = orders.findIndex(o => o.orderId === record.orderId);
+  if (idx >= 0) orders[idx] = record;
+  else orders.push(record);
+  saveOrders(orders);
+}
+
+function getOrder(orderId) {
+  return loadOrders().find(o => o.orderId === orderId) || null;
+}
+
+function money(n) {
+  return Number(n).toFixed(2);
+}
+
+function parseMoney(val) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function isExpired(monthStr, yearStr) {
+  const mm = Number(monthStr);
+  const yyyy = Number(yearStr);
+  if (!Number.isInteger(mm) || !Number.isInteger(yyyy)) return true;
+  if (mm < 1 || mm > 12) return true;
+  if (yyyy < 1900) return true;
+
+  // Expiration is end of month
+  const exp = new Date(yyyy, mm, 0, 23, 59, 59, 999);
+  return exp.getTime() < Date.now();
+}
+
+function normalizeCardDigits(cardNumber) {
+  return String(cardNumber).replace(/[^\d]/g, "");
+}
+
+// very simple card type detection (good enough for class)
+function detectCardType(cardDigits) {
+  if (/^4\d{12}(\d{3})?$/.test(cardDigits)) return "VISA";
+  if (/^5[1-5]\d{14}$/.test(cardDigits)) return "MASTERCARD";
+  if (/^3[47]\d{13}$/.test(cardDigits)) return "AMEX";
+  return "UNKNOWN";
+}
+
+function maskCard(cardDigits) {
+  const last4 = cardDigits.slice(-4);
+  return last4 ? `**** **** **** ${last4}` : "—";
+}
+
+function addMessage(el, text, isError = false) {
+  el.textContent = text;
+  el.style.color = isError ? "crimson" : "green";
+}
+
+function clearMessage(el) {
+  el.textContent = "";
+}
+
+// ===========================
+// UI ELEMENTS
+// ===========================
+const btnGenerateOrder = document.getElementById("btnGenerateOrder");
+const generatedOrderId = document.getElementById("generatedOrderId");
+const generatedAmount = document.getElementById("generatedAmount");
+
+const checkoutForm = document.getElementById("checkoutForm");
+const checkoutMessage = document.getElementById("checkoutMessage");
+
+const cardNumberInput = document.getElementById("cardNumber");
+const cardTypeEl = document.getElementById("cardType");
+const maskedCardEl = document.getElementById("maskedCard");
+
+const searchBox = document.getElementById("searchBox");
+const ordersTbody = document.getElementById("ordersTbody");
+const btnClearData = document.getElementById("btnClearData");
+
+const settlementForm = document.getElementById("settlementForm");
+const settlementMessage = document.getElementById("settlementMessage");
+
+let currentSort = { key: "transactionDateTime", dir: "desc" };
+
+// ===========================
+// RENDER ORDERS
+// ===========================
+function renderOrders() {
+  const q = (searchBox.value || "").toLowerCase().trim();
+  let orders = loadOrders();
+
+  if (q) {
+    orders = orders.filter(o =>
+      (o.orderId || "").toLowerCase().includes(q) ||
+      (o.authStatus || "").toLowerCase().includes(q) ||
+      (o.failureReason || "").toLowerCase().includes(q)
+    );
+  }
+
+  const { key, dir } = currentSort;
+  orders.sort((a, b) => {
+    const av = a[key] ?? "";
+    const bv = b[key] ?? "";
+    if (key === "authAmount") {
+      return (Number(av) - Number(bv)) * (dir === "asc" ? 1 : -1);
+    }
+    // string/date compare
+    return String(av).localeCompare(String(bv)) * (dir === "asc" ? 1 : -1);
+  });
+
+  ordersTbody.innerHTML = "";
+  for (const o of orders) {
+    const tr = document.createElement("tr");
+
+    const settlementDisplay = o.settlementStatus
+      ? `${o.settlementStatus} ($${money(o.settleAmount || 0)})`
+      : "—";
+
+    tr.innerHTML = `
+      <td>${o.orderId || ""}</td>
+      <td>${o.transactionDateTime || ""}</td>
+      <td>${o.authStatus || ""}</td>
+      <td>$${money(o.authAmount || 0)}</td>
+      <td>${o.authExpiration || ""}</td>
+      <td style="max-width:240px;word-break:break-all;">${o.authorizationToken || ""}</td>
+      <td>${o.failureReason || ""}</td>
+      <td>${settlementDisplay}</td>
+    `;
+    ordersTbody.appendChild(tr);
+  }
+}
+
+// ===========================
+// ORDER GENERATION
+// ===========================
+function randomOrderId() {
+  const n = Math.floor(100000 + Math.random() * 900000);
+  return `ORD${n}`;
+}
+
+function randomAmount() {
+  // $10.00 - $200.00
+  const n = 10 + Math.random() * 190;
+  return Math.round(n * 100) / 100;
+}
+
+btnGenerateOrder.addEventListener("click", () => {
+  const oid = randomOrderId();
+  const amt = randomAmount();
+
+  document.getElementById("orderId").value = oid;
+  document.getElementById("requestedAmount").value = amt;
+
+  generatedOrderId.textContent = oid;
+  generatedAmount.textContent = money(amt);
+});
+
+// ===========================
+// CARD MASK + TYPE (CLIENT-SIDE)
+// ===========================
+cardNumberInput.addEventListener("input", () => {
+  const digits = normalizeCardDigits(cardNumberInput.value);
+  cardTypeEl.textContent = detectCardType(digits);
+  maskedCardEl.textContent = maskCard(digits);
+});
+
+
+// API CALLS
+
+async function fetchOAuthToken() {
+  // Many mock OAuth endpoints accept either merchant/secret or empty payload.
+  // We’ll send merchantId + secretKey to be safe.
+  const res = await fetch(OAUTH_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      merchantId: MERCHANT_ID,
+      secretKey: SECRET_KEY
+    })
+  });
+
+  if (!res.ok) {
+    throw new Error(`OAuth token failed: HTTP ${res.status}`);
+  }
+
+  const data = await res.json().catch(() => ({}));
+  // Common patterns: access_token, token, bearerToken
+  const token = data.access_token || data.token || data.bearerToken || data.AuthorizationToken;
+  if (!token) {
+    // still allow raw data as token if mock is simple
+    if (typeof data === "string" && data.length > 0) return data;
+    throw new Error("OAuth token missing in response.");
+  }
+  return token;
+}
+
+async function authorizePayment({ orderId, cardNumber, cardMonth, cardYear, cvv, requestedAmount }, token) {
+  const payload = {
+    OrderId: orderId,
+    CardDetails: {
+      CardNumber: cardNumber,
+      CardMonth: cardMonth,
+      CardYear: cardYear,
+      CCV: cvv
+    },
+    RequestedAmount: requestedAmount
+  };
+
+  const res = await fetch(AUTHORIZE_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": token.startsWith("Bearer ") ? token : `Bearer ${token}`
+    },
+    body: JSON.stringify(payload)
+  });
+
+  // Scenario 3.4: 500 Internal Server Error (6%)
+  if (res.status === 500) {
+    return { authStatus: "AUTH_FAILED", failureReason: "500 Internal Server Error" };
+  }
+
+  // Scenario: timeout/no response would typically be caught as fetch error
+  if (!res.ok) {
+    return { authStatus: "AUTH_FAILED", failureReason: `HTTP ${res.status}` };
+  }
+
+  const data = await res.json().catch(() => ({}));
+  console.log("Authorize response data:", data); //has not been working... try alt?
+  console.log("FULL AUTHORIZE RESPONSE:", data); //has not been working... try alt?
+
+  // Normalize possible mock response shapes
+  // Try to infer status/reason from common fields
+  const approved = data.approved ?? data.Authorized ?? data.authorized;
+  const status = data.status || data.authStatus || data.result;
+
+  if (approved === true || String(status).toLowerCase() === "approved" || String(status).toLowerCase() === "authorized") {
+    return {
+      authStatus: "AUTHORIZED",
+      authToken: data.authToken || data.token || data.authorizationToken || "MOCKTOKEN",
+      authAmount: Number(data.authAmount ?? data.amount ?? requestedAmount),
+      authExpiration: data.authExpiration || data.expiration || new Date(Date.now() + 15 * 60 * 1000).toISOString()
+    };
+  }
+
+  // Decline types: incorrect details OR insufficient funds
+  const reason = data.failureReason || data.reason || data.message || "Declined";
+  return {
+    authStatus: "DECLINED",
+    failureReason: reason,
+    authToken: data.authToken || data.token || ""
+  };
+}
+
+
+// CHECKOUT SUBMIT
+
+checkoutForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearMessage(checkoutMessage);
+
+  const orderId = document.getElementById("orderId").value.trim();
+  const firstName = document.getElementById("firstName").value.trim();
+  const lastName = document.getElementById("lastName").value.trim();
+  const address = document.getElementById("address").value.trim();
+
+  const requestedAmount = parseMoney(document.getElementById("requestedAmount").value);
+
+  const cardRaw = document.getElementById("cardNumber").value.trim();
+  const cardDigits = normalizeCardDigits(cardRaw);
+  const cardMonth = document.getElementById("cardMonth").value.trim();
+  const cardYear = document.getElementById("cardYear").value.trim();
+  const cvv = document.getElementById("cvv").value.trim();
+  const zip = document.getElementById("zip").value.trim();
+
+  // ---- Client-side validation (required by project) ----
+  if (!orderId || !firstName || !lastName || !address || !zip) {
+    return addMessage(checkoutMessage, "Please fill out all customer fields.", true);
+  }
+  if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
+    return addMessage(checkoutMessage, "Requested Amount must be a number greater than 0.", true);
+  }
+  if (!cardDigits || cardDigits.length < 13) {
+    return addMessage(checkoutMessage, "Card Number looks invalid (use mock card number).", true);
+  }
+  if (isExpired(cardMonth, cardYear)) {
+    return addMessage(checkoutMessage, "Card is expired or expiration date is invalid.", true);
+  }
+  const cardType = detectCardType(cardDigits);
+  if (cardType === "UNKNOWN") {
+    // not required to block, but helps
+    // allow it anyway if you want; here we warn but do not block
+  }
+  if (!/^\d{3,4}$/.test(cvv)) {
+    return addMessage(checkoutMessage, "CVV must be 3 or 4 digits.", true);
+  }
+
+  // ---- Begin API flow: OAuth token then Authorization ----
+  try {
+    addMessage(checkoutMessage, "Requesting OAuth token…");
+
+    const token = await fetchOAuthToken();
+
+    addMessage(checkoutMessage, "Authorizing payment…");
+
+    const authResult = await authorizePayment(
+      {
+        orderId,
+        cardNumber: cardRaw, // keep formatting as user entered
+        cardMonth,
+        cardYear,
+        cvv,
+        requestedAmount
+      },
+      token
+    );
+
+    // Build record to save (simulates your DB table)
+    const record = {
+      orderId,
+      customerName: `${firstName} ${lastName}`,
+      address,
+      requestedAmount,
+      transactionDateTime: nowIso(),
+      authStatus: authResult.authStatus,
+      failureReason: authResult.failureReason || "",
+      authAmount: authResult.authAmount ?? 0,
+      authExpiration: authResult.authExpiration || "",
+      // "Authorization Token (concatenate Order Id _ and authorization token)"
+      authorizationToken: authResult.authToken
+        ? `${orderId}_${authResult.authToken}`
+        : "",
+      // Settlement fields (blank until warehouse settles)
+      settlementStatus: "",
+      settleAmount: 0
+    };
+
+    upsertOrder(record);
+    renderOrders();
+
+    if (authResult.authStatus === "AUTHORIZED") {
+      addMessage(checkoutMessage, `✅ Authorized! Amount approved: $${money(record.authAmount)} | Card Type: ${cardType}`);
+    } else if (authResult.authStatus === "DECLINED") {
+      addMessage(checkoutMessage, `❌ Declined: ${record.failureReason}`, true);
+    } else {
+      addMessage(checkoutMessage, `⚠️ Authorization failed: ${record.failureReason}. Try again.`, true);
+    }
+  } catch (err) {
+    // Covers timeout/no response scenario too
+    addMessage(checkoutMessage, `⚠️ AUTH_FAILED: ${err.message}`, true);
+  }
+});
+
+// ===========================
+// SORT + FILTER
+// ===========================
+searchBox.addEventListener("input", renderOrders);
+
+document.querySelectorAll(".sortBtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.sort;
+    if (currentSort.key === key) {
+      currentSort.dir = currentSort.dir === "asc" ? "desc" : "asc";
+    } else {
+      currentSort.key = key;
+      currentSort.dir = "asc";
+    }
+    renderOrders();
+  });
+});
+
+// ===========================
+// CLEAR DATA
+// ===========================
+btnClearData.addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  renderOrders();
+  clearMessage(checkoutMessage);
+  clearMessage(settlementMessage);
+});
+
+// ===========================
+// WAREHOUSE SETTLEMENT
+// ===========================
+settlementForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  clearMessage(settlementMessage);
+
+  const orderId = document.getElementById("settleOrderId").value.trim();
+  const settleAmount = parseMoney(document.getElementById("settleAmount").value);
+
+  if (!orderId) return addMessage(settlementMessage, "Order ID is required.", true);
+  if (!Number.isFinite(settleAmount) || settleAmount <= 0) {
+    return addMessage(settlementMessage, "Final amount must be a number greater than 0.", true);
+  }
+
+  const order = getOrder(orderId);
+  if (!order) return addMessage(settlementMessage, "Order not found. Check Order ID.", true);
+
+  if (order.authStatus !== "AUTHORIZED") {
+    return addMessage(settlementMessage, "Cannot settle: Order is not AUTHORIZED.", true);
+  }
+
+  // If authExpiration is set, enforce it
+  if (order.authExpiration) {
+    const exp = new Date(order.authExpiration).getTime();
+    if (Number.isFinite(exp) && exp < Date.now()) {
+      return addMessage(settlementMessage, "Cannot settle: Authorization is expired.", true);
+    }
+  }
+
+  const authorizedAmount = Number(order.authAmount || 0);
+
+  if (settleAmount > authorizedAmount) {
+    return addMessage(
+      settlementMessage,
+      `❌ Error: Final amount ($${money(settleAmount)}) is greater than authorized amount ($${money(authorizedAmount)}).`,
+      true
+    );
+  }
+
+  // Update settlement status
+  order.settlementStatus = "SETTLED";
+  order.settleAmount = settleAmount;
+
+  upsertOrder(order);
+  renderOrders();
+
+  addMessage(
+    settlementMessage,
+    `✅ Success: Order settled for $${money(settleAmount)} (Authorized: $${money(authorizedAmount)}).`
+  );
+});
+
+// INITIAL LOAD
+renderOrders();
+
+
+</script>
+
+<footer>
+    <a href="mailto:rcloning@students.kennesaw.edu">Contact Us</a><br />
+Group 7 &#169; | Spring 2026<br/>
+      </p>
+      <address>
+      Group 7 | 1000 Chastain Road Kennesaw, GA 30144 | 770.999.9999
+      </address>
+
+	  <p>&#160;</p>
+</footer>
+
+</body>
+</html>
