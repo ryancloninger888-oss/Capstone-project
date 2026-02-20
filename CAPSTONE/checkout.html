@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Project 2 - Checkout</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script>window.PAGE="checkout";</script>
+
+  <div class="nav">
+    <div class="nav-inner">
+      <div class="brand">Project 2 • Payment Flow Demo</div>
+      <div class="tabs">
+        <a class="tab" data-page="checkout" href="checkout.html">Checkout</a>
+        <a class="tab" data-page="orders" href="orders.html">Orders</a>
+        <a class="tab" data-page="warehouse" href="warehouse.html">Warehouse</a>
+      </div>
+      <label class="pill">
+        <input id="warehouseToggle" type="checkbox" />
+        Warehouse UI Enabled
+      </label>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1>Checkout UI</h1>
+
+    <div class="card">
+      <div class="row">
+        <button id="btnGenOrder" type="button" class="primary">Generate Mock Order Details</button>
+        <button id="btnGenCard" type="button">Generate Mock Card Details</button>
+        <span class="small">Use mock values only (no real PANs).</span>
+      </div>
+
+      <div id="checkoutNotice" class="notice info" style="display:none;"></div>
+
+      <hr />
+
+      <form id="checkoutForm">
+        <h2>System-generated order details</h2>
+        <div class="grid three">
+          <div>
+            <label>Order ID</label>
+            <input id="orderId" placeholder="Click Generate Mock Order Details" readonly />
+          </div>
+          <div>
+            <label>Order Price (USD)</label>
+            <input id="orderPrice" readonly />
+          </div>
+          <div>
+            <label>Totals (USD)</label>
+            <input id="orderTotal" readonly />
+          </div>
+        </div>
+
+        <div class="grid three" style="margin-top:10px;">
+          <div>
+            <label>Tax (USD)</label>
+            <input id="orderTax" readonly />
+          </div>
+          <div>
+            <label>Shipping (USD)</label>
+            <input id="orderShip" readonly />
+          </div>
+          <div>
+            <label>Card Type (detected)</label>
+            <input id="cardType" readonly />
+          </div>
+        </div>
+
+        <h2 style="margin-top:16px;">Customer + payment entry</h2>
+        <div class="grid two">
+          <div>
+            <label>First Name</label>
+            <input id="firstName" />
+          </div>
+          <div>
+            <label>Last Name</label>
+            <input id="lastName" />
+          </div>
+        </div>
+
+        <div class="grid two" style="margin-top:10px;">
+          <div>
+            <label>Address</label>
+            <input id="address" placeholder="Street, City, State" />
+          </div>
+          <div>
+            <label>Zip Code</label>
+            <input id="zip" inputmode="numeric" />
+          </div>
+        </div>
+
+        <div class="grid two" style="margin-top:10px;">
+          <div>
+            <label>Card Number (mock)</label>
+            <input id="cardNumber" inputmode="numeric" placeholder="e.g., 4111111111111111" />
+          </div>
+          <div>
+            <label>Masked Card (display only)</label>
+            <input id="maskedPan" readonly />
+          </div>
+        </div>
+
+        <div class="grid three" style="margin-top:10px;">
+          <div>
+            <label>Exp Month (MM)</label>
+            <input id="cardMonth" inputmode="numeric" placeholder="08" />
+          </div>
+          <div>
+            <label>Exp Year (YYYY)</label>
+            <input id="cardYear" inputmode="numeric" placeholder="2028" />
+          </div>
+          <div>
+            <label>CVV</label>
+            <input id="cvv" inputmode="numeric" placeholder="111" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" type="submit">Submit Authorization</button>
+          <a href="orders.html"><button type="button">View Orders</button></a>
+        </div>
+
+        <div class="small" style="margin-top:10px;">
+          Flow: Validate → POST OAuth token → POST authorize (Authorization header required) → Store auth result (localStorage) → Orders list & warehouse settlement.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
