@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Project 2 - Warehouse</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script>window.PAGE="warehouse";</script>
+
+  <div class="nav">
+    <div class="nav-inner">
+      <div class="brand">Project 2 • Payment Flow Demo</div>
+      <div class="tabs">
+        <a class="tab" data-page="checkout" href="checkout.html">Checkout</a>
+        <a class="tab" data-page="orders" href="orders.html">Orders</a>
+        <a class="tab" data-page="warehouse" href="warehouse.html">Warehouse</a>
+      </div>
+      <label class="pill">
+        <input id="warehouseToggle" type="checkbox" />
+        Warehouse UI Enabled
+      </label>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1>Warehouse Settlement UI</h1>
+
+    <div class="card">
+      <div class="small">
+        Settlement is permitted only when the latest authorization is <span class="mono">AUTHORIZED</span>.
+        Settlement is approved only if <span class="mono">settleAmount ≤ authorizedAmount</span>.
+      </div>
+
+      <div id="warehouseGate" style="display:none; margin-top:12px;">
+        <div id="warehouseNotice" class="notice info" style="display:none;"></div>
+
+        <div class="grid two">
+          <div>
+            <label>Order ID</label>
+            <input id="w_orderId" placeholder="e.g., ORD..." />
+          </div>
+          <div>
+            <label>Final Shipment Amount (USD)</label>
+            <input id="w_settleAmount" inputmode="decimal" placeholder="e.g., 50.00" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btnLookup" type="button">Lookup Order</button>
+          <button class="primary" type="submit" form="warehouseForm">Submit Settlement</button>
+          <a href="orders.html"><button type="button">View Orders</button></a>
+        </div>
+
+        <div id="authInfo" style="margin-top:10px;"></div>
+
+        <form id="warehouseForm"></form>
+      </div>
+
+      <div id="warehouseOffMsg" class="notice info" style="margin-top:12px;">
+        Warehouse UI is currently disabled. Enable it using the toggle in the top bar.
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    // Show/hide the "off" notice based on toggle setting
+    document.addEventListener("DOMContentLoaded", () => {
+      const off = document.getElementById("warehouseOffMsg");
+      const gate = document.getElementById("warehouseGate");
+      const settings = JSON.parse(localStorage.getItem("p2_settings") || '{"warehouseEnabled":false}');
+      off.style.display = settings.warehouseEnabled ? "none" : "block";
+      gate.style.display = settings.warehouseEnabled ? "block" : "none";
+
+      // If toggle changes, keep the off message synced too
+      const toggle = document.getElementById("warehouseToggle");
+      if (toggle) {
+        toggle.addEventListener("change", () => {
+          off.style.display = toggle.checked ? "none" : "block";
+        });
+      }
+    });
+  </script>
+</body>
+</html>

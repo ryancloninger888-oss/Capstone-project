@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Project 2 - Orders</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script>window.PAGE="orders";</script>
+
+  <div class="nav">
+    <div class="nav-inner">
+      <div class="brand">Project 2 • Payment Flow Demo</div>
+      <div class="tabs">
+        <a class="tab" data-page="checkout" href="checkout.html">Checkout</a>
+        <a class="tab" data-page="orders" href="orders.html">Orders</a>
+        <a class="tab" data-page="warehouse" href="warehouse.html">Warehouse</a>
+      </div>
+      <label class="pill">
+        <input id="warehouseToggle" type="checkbox" />
+        Warehouse UI Enabled
+      </label>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1>Orders List UI</h1>
+
+    <div class="card">
+      <div class="grid two">
+        <div>
+          <label>Filter (Order ID, name, status, card type, last4)</label>
+          <input id="filter" placeholder="Search..." />
+        </div>
+        <div>
+          <label>Sort By</label>
+          <select id="sortBy">
+            <option value="createdAt_desc">Newest first</option>
+            <option value="createdAt_asc">Oldest first</option>
+            <option value="total_desc">Total (high → low)</option>
+            <option value="total_asc">Total (low → high)</option>
+            <option value="status">Payment Status (A→Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a href="checkout.html"><button type="button" class="primary">Create / Authorize New Order</button></a>
+        <button id="btnResetData" type="button" class="danger">Clear Demo Data</button>
+      </div>
+
+      <div id="ordersNotice" class="notice info" style="display:none;"></div>
+
+      <div class="table-wrap" style="margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th>Order Status</th>
+              <th>Latest Auth Detail</th>
+              <th>Settlement</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="small" style="margin-top:10px;">
+        Tip: Enable “Warehouse UI Enabled” in the top bar before using Warehouse settlement page.
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
